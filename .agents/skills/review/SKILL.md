@@ -1,68 +1,23 @@
 ---
 name: review
-description: Detects all open PRs and spawns reviewer agents for each. Use when starting batch review.
+description: Detects open PRs and starts reviewer threads (T3 Code) for them. Use when starting batch review.
 ---
 
 # Batch Review
 
-全てのオープンPRを検出し、レビューエージェントを一括起動します。
+**手順は worktree-flow の [references/review.md](../worktree-flow/references/review.md) に従う。** 実装の worktree が残っている PR は A（MCP の `existing_worktree` で reviewer を付ける）、worktree の無い PR は B（`spawn-reviewer.sh`）。
+
+```bash
+F=.agents/skills/worktree-flow/scripts
+gh pr list --state open --json number,headRefName,title
+"$F/spawn-reviewer.sh" <PR>        # worktree の無い PR。1 本ずつ順に、max_workers まで
+```
 
 ## Open PRs
-!`gh pr list --state open --json number,headRefName,title --jq '.[] | "PR #\(.number): \(.title) (\(.headRefName))"' 2>/dev/null`
+!`gh pr list --state open --json number,headRefName,title --jq '.[] | "#\(.number) \(.headRefName) \(.title)"' 2>/dev/null`
 
-## Active Reviewers
-!`./scripts/monitor-agents.sh 2>/dev/null`
+## search-hub での決まり
 
-## Steps
-
-### 1. Detect Open PRs
-
-```bash
-gh pr list --state open --json number,headRefName,title
-```
-
-### 2. Spawn Reviewers
-
-**Reviewer limit: max 4 reviewers** (plus the main agent).
-Before spawning, check current agent count:
-```bash
-./scripts/monitor-agents.sh  # reviewers (non-main rows) must be < 4
-```
-If more PRs than available slots, review sequentially — wait for one to finish before spawning the next.
-
-For each PR (parallel, up to pane limit). Worktrees are auto-created:
-```bash
-./scripts/spawn-reviewer.sh --pr <pr-number> &
-# ... more PRs ...
-wait
-```
-
-Or with explicit branch names:
-```bash
-./scripts/spawn-reviewer.sh <branch-name> <pr-number> --create &
-```
-
-### 5. Start Orchestration
-
-```bash
-./scripts/orchestrate.sh --background
-```
-
-### 6. Report
-
-List spawned agents:
-- PR number
-- Branch name
-- Pane ID
-
-Monitor command:
-```bash
-./scripts/monitor-agents.sh --watch
-```
-
-## Notes
-
-- If no open PRs, report that and exit
-- Verify herdr server is running before spawning (`herdr status`)
-- Agents autonomously review and post results to GitHub
-- Orchestrator handles transitions after review completion
+- reviewer の役割は `spec/roles/review.md`（レビューは英語）
+- 見つけたことは軽微なものも含めて全件ユーザーに報告する
+- 重要な PR・大きな PR は別の提供元の 2 本目（コメントだけ）を検討する（references/review.md の C）

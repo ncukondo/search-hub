@@ -1,89 +1,16 @@
 ---
 name: pr-comments
-description: Responds to PR comments and review feedback. Use when addressing specific comments on a PR.
+description: Responds to PR comments and review feedback in the PR's worktree. Use when addressing specific comments on a PR.
 ---
 
 # PR Comments: #$ARGUMENTS
 
-PR #$ARGUMENTS のコメントに対応します。
+**手順は worktree-flow の [references/pr-comments.md](../worktree-flow/references/pr-comments.md) に従う。** 指揮役から頼むときは [references/fix-reviews.md](../worktree-flow/references/fix-reviews.md) の表（実装のスレッドに送るか、`spawn-agent.sh --pr <PR> --role implement`）。
 
 ## PR Info
-!`gh pr view $ARGUMENTS --json title,author,state --jq '"Title: \(.title)\nAuthor: \(.author.login)\nState: \(.state)"' 2>/dev/null`
+!`gh pr view $ARGUMENTS --json title,headRefName,state,reviewDecision --jq '"\(.title)\nBranch: \(.headRefName)\nState: \(.state)\nReview: \(.reviewDecision)"' 2>/dev/null`
 
-## Review Comments
-!`gh api repos/{owner}/{repo}/pulls/$ARGUMENTS/comments --jq '.[] | "[\(.user.login)] \(.path):\(.line // .original_line)\n\(.body)\n---"' 2>/dev/null`
+## search-hub での決まり
 
-## Review Requests
-!`gh pr view $ARGUMENTS --json reviews --jq '.reviews[] | select(.state == "CHANGES_REQUESTED") | "[\(.author.login)] \(.state)\n\(.body)\n---"' 2>/dev/null`
-
-## Steps
-
-### 1. Understand Comments
-
-Read all comments and identify:
-- **Critical**: Must fix before merge
-- **Suggestions**: Optional improvements
-- **Questions**: Need clarification
-
-### 2. Address Each Comment
-
-For each comment:
-
-1. **If code change needed**:
-   - Make the fix
-   - Commit with descriptive message
-   - Reply to comment explaining the fix
-
-2. **If clarification needed**:
-   - Reply to comment with explanation
-   - Reference relevant code/docs
-
-3. **If disagreement**:
-   - Reply with reasoning
-   - Propose alternative if applicable
-
-### 3. Reply to Comments
-
-```bash
-# Reply to a specific comment
-gh api repos/{owner}/{repo}/pulls/$ARGUMENTS/comments/{comment_id}/replies \
-  -f body="Fixed in commit abc123"
-
-# Or add a general PR comment
-gh pr comment $ARGUMENTS --body "Addressed all review comments:
-- Fixed type issue in auth.ts
-- Added missing tests
-- Updated documentation"
-```
-
-### 4. Push Changes
-
-```bash
-git add -A
-git commit -m "fix: address PR review comments
-
-- [list of changes]
-
-Co-Authored-By: Claude Opus 4.5 <noreply@anthropic.com>"
-git push
-```
-
-### 5. Request Re-review (optional)
-
-```bash
-gh pr edit $ARGUMENTS --add-reviewer <reviewer>
-```
-
-## Spawning a Worker for PR Comments
-
-From main agent:
-```bash
-./scripts/spawn-agent.sh --pr $ARGUMENTS -- "/pr-comments $ARGUMENTS"
-```
-
-## Notes
-
-- Always be respectful in responses
-- Explain *why* you made changes, not just *what*
-- If you disagree with feedback, explain your reasoning politely
-- Mark conversations as resolved when addressed
+- 返信・コミットメッセージは英語。`git add` はファイル名を指定する
+- 終わったら `PR <URL>, head <SHA>, checks <state>` の 1 行で報告して止まる。マージはしない
