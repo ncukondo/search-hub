@@ -168,6 +168,23 @@ herdr/tmux に依存しないもの（そのまま残す）: `check-task-complet
 - 後片付けは `t3_thread_organize archive` → `git worktree remove` → `git branch -D` の順で問題なかった。スレッドのアーカイブは MCP からしかできない（CLI に無い。要望 R3）。
 - R5（worktree の信頼の判定）の正しさが確かめられた。t3ctl の `trust` は、`--git-common-dir` で本体に読み替えて判定すればよい。
 
+### 試行 2 の結果（2026-12-18 実施、後片付け済み）
+
+土台の worktree（`chore/t3-trial2`、origin/main から）に、試験用の `AGENTS.md`（合言葉 MOMIJI-19）と `.agents/skills/trial-marker` を commit せずに置いた。そこに Claude のスレッド 2 本と Codex のスレッド 1 本を起動した。別に、既存のリモートブランチからも worktree を 1 つ作った。
+
+| 確かめたこと | 結果 |
+|---|---|
+| 既存の worktree に 2 本目のスレッドを起動（MCP `t3_thread_launch` の `existing_worktree`） | できた。同じパス・同じブランチで動き、別のスレッドの会話は知らない（独立した文脈） |
+| `freshContext: true` で送る | 前の会話（合言葉 KURI-7）を「知らない」と答えた。/clear 相当として使える |
+| Claude は AGENTS.md を読むか | CLAUDE.md があるリポジトリでは**読まない**（CLAUDE.md だけ読む）。→ CLAUDE.md から `@AGENTS.md` で取り込む形が必要 |
+| Claude は `.agents/skills` を読むか | **読まない**（`trial-marker` は一覧に無く、`code-with-task` はある）。→ `.claude/skills` を symlink にする形が必要 |
+| Codex（gpt-6-luna、reasoningEffort=low） | **AGENTS.md を読む**（合言葉を答えた）。**`.agents/skills` を読む**（`trial-marker` がある）。CLAUDE.md と `.claude/skills` は読まない。承認待ちで止まらなかった |
+| Codex に Claude の hooks は効くか | **効かない**（`echo git push --force` が止められなかった）。→ ブランチ保護と husky の pre-push が必要という見立てが確かめられた |
+| Codex のシェル | `.zshenv` で「キャッシュ先が読み取り専用」という警告が出た（Codex の sandbox が worktree の外への書き込みを制限しているとみられる）。実装を任せる前に、`npm` のキャッシュなどが書けるかを確かめる |
+| 既存のリモートブランチの checkout（`t3 thread start --worktree origin/feat/check-command --branch feat/check-command`） | できた。HEAD は `origin/feat/check-command` と同じ。ただし **upstream が設定されない**。→ spawn のスクリプトで `git branch --set-upstream-to=origin/<branch>` を実行する（そうしないと、agent の `git push` が失敗するか、別の場所へ行く） |
+
+後片付け: 4 本のスレッドをアーカイブし、worktree 2 つを削除（試験ファイルの残る方は `--force`）、試行で作ったローカルのブランチ 2 つを削除した（reflog で、試行の時刻に作られたことを確かめてから）。リモートの `feat/check-command` は前からあるもので、触っていない。
+
 ### 指揮役を置くか（決定 2 の比較）
 
 | | A. 指揮役を置く（今の `/implement` を T3 に移す） | B. 置かない（各スレッドが自分で進め、先生が画面で見る） | C. 小さな指揮役を置く（推奨） |
