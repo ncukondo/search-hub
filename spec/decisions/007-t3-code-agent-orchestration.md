@@ -189,6 +189,19 @@ herdr/tmux に依存しないもの（そのまま残す）: `check-task-complet
 
 bluewind のスレッドからの連絡（先生の承認済み）。T3 の worktree（`~/.t3/worktrees/bluewind/<ブランチ>-<16 桁>`）で、CLAUDE.md、`.claude/settings.json` の deny 規則、PreToolUse の hook がすべて効いた。プロジェクトの既定モデルは設定しない（決定 10 と同じ）。bluewind は `t3-worktree` だけを使い、`worktree-flow` は使わない（マージは先生だけが行い、流れも違うため。根拠は bluewind の `plans/active/t3-parallel-work.md` 3.6 節、ブランチ t3-parallel-work-2）。
 
+### T3 の setup script は agent が作る worktree では動かない（bluewind、2026-12-18）
+
+bluewind の試行 C・D（t3 v0.1.16）で、プロジェクトの setup script（`runOnWorktreeCreate`）が、`t3 thread start --worktree` と MCP の `t3_thread_launch`（workspaceStrategy worktree）で作った worktree では実行されないことがわかった。30 秒待っても結果が無く、サーバーの trace にも実行の記録が無い。先生が画面から作るスレッドで動くかは未確認。
+
+これを受けて、`npm ci` や serena の `settings.local.json` を T3 の setup script に任せる案はやめた。`t3-worktree` の起動スクリプトが、準備を確実に実行する形に変える。
+
+1. スレッドを「待機して」という短い指示で起動する（CLI は指示が必須のため）。
+2. worktree で、設定の `setup` コマンドを起動スクリプト自身が実行する（ログは worktree の git ディレクトリに残す）。失敗したら、本来の指示は送らずに止める。
+3. 待機の返事が終わってから、本来の指示を送る。
+4. 成功したら、worktree の git ディレクトリに「準備済み」の印を置く。SessionStart の hook（任意）は、印が無ければ準備を実行する（画面から作ったスレッド用の安全網）。
+
+設定の `setup` は `auto`（lockfile で判定）、任意のコマンド、`none` の 3 つにする。`project`（T3 に任せる）はやめる。設定ファイルは `.agents/t3-worktree.toml`・`.agents/worktree-flow.toml` に置く（Claude 以外からも読めるように）。
+
 ### 指揮役を置くか（決定 2 の比較）
 
 | | A. 指揮役を置く（今の `/implement` を T3 に移す） | B. 置かない（各スレッドが自分で進め、先生が画面で見る） | C. 小さな指揮役を置く（推奨） |
