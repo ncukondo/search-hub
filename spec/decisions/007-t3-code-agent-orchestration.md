@@ -247,11 +247,14 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
 
 1. **共通の指示の正を AGENTS.md にする。** CLAUDE.md は `@AGENTS.md` の 1 行と、Claude だけに関わる注意（skills・hooks・settings）だけの薄いファイルにする。CLAUDE.md を消して AGENTS.md だけにもできるが、Claude 側の設定の既定に頼ることになるので、取り込む形を勧める。
 2. **役割は、どの提供元でも読める形にする。** `CLAUDE.local.md` は Claude だけにしか効かない。代わりに gitignore した `.agent-role` に役割名を書き、AGENTS.md に「`.agent-role` があれば `spec/roles/<役割>.md` に従う」と書く。Claude は compact の後も AGENTS.md を読み直すので、役割は消えない。
-3. **skills は Claude と Codex の両方に入れる**（`--agent claude-code` で `.claude/skills`、`--agent codex` で `.agents/skills`）。
-   - Claude Code（2.1.351）は `.agents/skills` を読まない見込み。本体の文字列では、`.agents/skills` は Cursor からの取り込みの文脈にしか出てこない（「自動では取り込まれない」と書かれている）。試行 2 で確かめる。
-   - `gh skill install` の `--agent` は 1 つしか取れないので、2 回入れる。`gh skill update --all` はすべての置き場所を見るので、更新は 1 回で両方に効く。
-   - 片方を symlink にする方法や、AGENTS.md で Codex に `.claude/skills` を読ませる方法もある。ただし、gh の更新と食い違ったり、Codex が skill として自動では見つけなかったりするので勧めない。
-   - **`gh` のラッパー（dotfiles の `for_home_dir/.zsh_aliases`）を両対応にする。** `--agent` の指定が無いときに、リポジトリに `AGENTS.md` か `.agents/` があれば、Codex 側にも入れる。無いリポジトリは今のまま Claude 側だけにする（全プロジェクトに `.agents/skills` が増えないようにするため）。グローバルの CLAUDE.md（dotfiles の `for_home_dir/.claude/CLAUDE.md`）の「Agent skills」の節も合わせて直す。どちらも dotfiles のリポジトリの編集なので、承認を得てから行う。
+3. **skills の実体は `.agents/skills` に置き、`.claude/skills` はそこへの symlink にする**（2026-12-18 にスクラッチの git リポジトリで確かめた）。
+   - Claude Code（2.1.351）は `.agents/skills` だけでは skill を見つけない（`claude -p` で一覧が NONE）。`.claude/skills` が symlink なら見つける（`.agents/skills` の 2 つの skill が一覧に出た）。
+   - `gh skill install --agent claude-code` は、symlink を通って `.agents/skills` に書き込む。Codex などはそこを読む。
+   - `gh skill list` には、同じ skill が「claude-code」と「codex など」の 2 行で出る。`gh skill update` も 2 回書き込むが、同じファイルなので害は無い。
+   - 気をつける点: Windows 側で clone すると（`core.symlinks=false`）、symlink がただのテキストファイルになる。今は WSL と devcontainer（Linux）だけなので問題ない。また、Claude だけのつもりの skill も Codex から見える（AGENTS.md に揃える方針なら、むしろ望ましい）。
+   - この形なら、`gh` のラッパーは今の `--agent claude-code` のままでよい。リポジトリごとに 1 回、`.claude/skills` を `.agents/skills` に移して symlink を張るだけで済む。グローバルの CLAUDE.md の「Agent skills」の節に、この形を 1 行書き足す（dotfiles の編集なので、承認を得てから）。
+   - （訂正）先に「symlink は gh の更新と食い違うので勧めない」と書いたのは、確かめていない推測だった。試した結果、問題は無かった。
+   - 試すときの事故: `gh skill update --all --force` はユーザーの全体の範囲も対象にするため、`~/.agents/skills/playwright` も入れ直した。中身は agent-skills の main と同じ版で、frontmatter の並び順が変わっただけ。今後、確かめるときは skill 名を指定する。
 4. **危ない操作の防止は、提供元に依存しない層に移す。** main のブランチ保護（force push と削除の禁止。必要なら PR 必須）と、husky の pre-push で force push を止める。Claude の hook（block-force-push）は二重の守りとして残す。
 5. これが揃えば、Codex にも実装を任せられる。それまでは「Codex は読むだけの作業」の制限を続ける。
 
