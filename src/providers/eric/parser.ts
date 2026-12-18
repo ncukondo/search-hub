@@ -46,7 +46,9 @@ export function validateSearchResponse(response: unknown): asserts response is E
       const errorObj = respObj['error'] as { msg?: string };
       const errorMsg = errorObj.msg ?? 'Unknown error';
 
-      // Check for PhraseQuery error and provide helpful message
+      // Check for PhraseQuery error and provide helpful message.
+      // As of 2026-12 ERIC accepts unfielded phrase queries, so this is a
+      // fallback in case it returns this error again.
       if (errorMsg.includes('PhraseQuery')) {
         throw createProviderError(
           'QUERY_ERROR',
