@@ -13,19 +13,13 @@ CLAUDE.md, spec/README.mdを起点として必要事項を確認後、spec/tasks
 - CLAUDE.md
 - spec/README.md
 
-## Worktree Setup
+## Worktree
 
-作業はgit worktree内で行います:
+作業は git worktree の中で行うが、**worktree は自分で作らない**（`git worktree add` しない）。
 
-```bash
-# worktree作成（ブランチがなければ自動作成）
-PROJECT_NAME="$(basename "$(git rev-parse --show-toplevel)")"
-git worktree add "$HOME/.herdr/worktrees/${PROJECT_NAME}/<branch-name>" -b <branch-name>
-cd "$HOME/.herdr/worktrees/${PROJECT_NAME}/<branch-name>"
-npm install
-```
-
-**パス規則**: worktreeは必ず `~/.herdr/worktrees/search-hub/` 内に作成（herdrのworktreeベースと共通）
+- worker として起動されたとき: t3-worktree の `spawn-agent.sh`（`/implement` の `spawn-worker.sh`）が worktree を作り、準備（`npm ci` と serena の有効化）も済ませてある。`.agent-role` があれば `spec/roles/<役割>.md` に従う
+- 本体の checkout（main）にいるとき: 実装を始めずに、`.agents/skills/worktree-flow/scripts/spawn-worker.sh <branch> $ARGUMENTS` で worker を起動する（[worktree-flow の references/implement.md](../worktree-flow/references/implement.md)）
+- ブランチ名は `git branch --show-current` で取る（worktree のフォルダ名には乱数が付くので、そこから作らない）
 
 ## Implementation Flow
 
@@ -50,10 +44,13 @@ npm run typecheck
 
 ## PR Creation
 
-全テスト通過後:
+全テスト通過後（タイトル・本文は英語）:
 ```bash
+git push -u origin "$(git branch --show-current)"
 gh pr create --title "feat: ..." --body "..."
 ```
+
+PR を作ったら `PR <URL>, head <SHA>, checks <state>` の 1 行で報告して止まる（`/exit` しない。マージしない）。
 
 ## Work Boundaries
 

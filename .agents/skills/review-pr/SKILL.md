@@ -9,6 +9,8 @@ PR #$ARGUMENTS をレビューします。
 
 **重要**: 発見した全ての問題点（minor含む）を必ずユーザーに報告してください。
 
+レビューは PR のブランチの worktree の中で行う。**worktree は自分で作らない。** reviewer として起動されていれば、すでに worktree の中にいる（`.agent-role` が `review` なら `spec/roles/review.md` にも従う）。本体の checkout から頼まれたときは、worktree-flow の [references/review.md](../worktree-flow/references/review.md) のとおり reviewer のスレッドを起動する（`/review`）。レビュー本文は英語で書く。
+
 ## PR Context
 !`gh pr view $ARGUMENTS --json title,author,body,additions,deletions,changedFiles --jq '"Title: \(.title)\nAuthor: \(.author.login)\nChanges: +\(.additions)/-\(.deletions) in \(.changedFiles) files\n\nDescription:\n\(.body)"' 2>/dev/null`
 
@@ -119,3 +121,5 @@ gh pr review $ARGUMENTS --comment --body "レビュー本文"
    - commentの場合: 確認待ち
 
 **Minor な問題も省略せず報告すること。** ユーザーが最終判断を行うために、全ての情報が必要です。
+
+報告したら止まる（`/exit` しない。コードは直さない。マージしない）。
