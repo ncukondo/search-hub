@@ -1,46 +1,7 @@
-# Claude Code Context
+@AGENTS.md
 
-## Project Overview
+# Claude Code notes
 
-search-hub: CLI tool for systematic literature searching across multiple academic databases.
-
-## Work Guidelines
-
-1. **Starting Point**: Always begin work from `spec/README.md` to understand current tasks and priorities.
-
-2. **Commit Frequently**: Make commits at small, logical units of work. Do not accumulate large changes.
-
-3. **Context Management**: If compact (context summarization) appears likely before completing the current task, report this to the user and pause work to avoid losing important context.
-
-## Agent Role
-
-When working in a worktree, a role file is specified at the bottom of this file (e.g. `<!-- role: implement -->`).
-Read the corresponding role file from `spec/roles/{role}.md` and follow its instructions.
-
-Available roles:
-- `implement` — TDD implementation worker (`spec/roles/implement.md`)
-- `review` — PR reviewer (`spec/roles/review.md`)
-
-## Agent Orchestration (herdr)
-
-Worker/reviewer agents run in [herdr](https://herdr.dev) panes, one workspace per worktree. Worktrees live under `~/.herdr/worktrees/search-hub/`. Agents are launched with `--permission-mode auto`.
-
-Always use the wrapper scripts instead of raw herdr commands where one exists:
-
-```bash
-./scripts/spawn-worker.sh <branch> <task-keyword>   # worktree + workspace + claude
-./scripts/spawn-reviewer.sh --pr <n>                # reviewer agent for a PR
-./scripts/send-to-agent.sh <pane|name> "<prompt>"   # message a running agent
-./scripts/check-agent-state.sh <pane|name>          # idle|working|permission|starting
-./scripts/kill-agent.sh <pane|name>                 # stop agent, close pane
-./scripts/monitor-agents.sh                         # list this repo's agents
-```
-
-Useful raw commands: `herdr agent read <pane> --lines 20` (view output), `herdr wait agent-status <pane> --status done --timeout <ms>` (block until task completion), `herdr pane send-keys <pane> Enter` (accept a dialog).
-
-Notes:
-- herdr CLI exits 0 even on failure; errors come back as `{"error": ...}` JSON. Check the payload.
-- After sending a prompt, wait for `working` first, then `done`. Waiting for `done` right away can return immediately because the previous task's `done` state persists until the new task starts.
-- Startup dialogs (MCP confirmation etc.) can be reported as `idle`. Never treat `idle` alone as task completion; verify with `herdr agent read` or `gh`.
-- `herdr pane run` types text + Enter, but with the Claude TUI the Enter can be swallowed, leaving the prompt unsubmitted in the input box. `send-to-agent.sh` handles this (verifies the agent goes `working`, nudges with Enter otherwise) — another reason to prefer the wrapper over raw `herdr pane run`.
-- Pane captures may show ghost/suggestion text on the `❯` input line (e.g. a suggested slash command). It is not real input — don't react to it.
+- Skills live in `.agents/skills/`; `.claude/skills` is a symlink to it (Claude Code does not read `.agents/skills` directly). Install shared skills with `gh skill install ncukondo/agent-skills <name>`; never edit `t3-worktree` or `worktree-flow` here.
+- Hooks are registered in `.claude/settings.json` and point to `.claude/skills/t3-worktree/hooks/` (worktree location, force-push block, manual-launch check, worktree setup). They only apply to Claude Code; `.husky/pre-push` also blocks force pushes for every agent.
+- herdr fallback (migration period): `scripts/set-role.sh` appends a `<!-- role: <role> -->` marker to the bottom of this file in herdr worktrees. Treat it like `.agent-role`.

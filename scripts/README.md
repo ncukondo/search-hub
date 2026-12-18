@@ -1,5 +1,7 @@
 # Scripts
 
+> **herdr version — fallback during the migration period (ADR-007).** The T3 Code version lives in the shared skills `.agents/skills/t3-worktree` and `.agents/skills/worktree-flow` (see `AGENTS.md`). The herdr scripts below will be removed once the T3 flow is proven in both search-hub and reference-manager. `build-binary.sh` is not part of the herdr tooling and stays.
+
 Scripts for parallel agent orchestration and automation. Agents run in [herdr](https://herdr.dev) panes, one workspace per worktree. Worktrees live under `~/.herdr/worktrees/search-hub/`.
 
 ## Agent Lifecycle Scripts

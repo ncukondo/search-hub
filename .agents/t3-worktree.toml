@@ -1,0 +1,8 @@
+# t3-worktree settings for search-hub (see .agents/skills/t3-worktree/SKILL.md)
+
+# Worktree preparation, run by spawn-agent.sh (and the ensure-setup hook):
+# install dependencies and enable the serena MCP server.
+setup = "npm ci && mkdir -p .claude && printf '%s\\n' '{\"enableAllProjectMcpServers\":true,\"enabledMcpjsonServers\":[\"serena\"]}' > .claude/settings.local.json"
+
+# Migration period (ADR-007): herdr worktrees are still allowed.
+extra_allowed_worktree_roots = "~/.herdr/worktrees/search-hub"
