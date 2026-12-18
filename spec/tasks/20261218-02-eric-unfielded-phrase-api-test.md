@@ -28,7 +28,7 @@ Agent: lighter, second-opinion: no
 - [x] Step 2: Rewrite the live test to match the current behaviour (an unfielded phrase query succeeds and returns articles). Keep `expect.fail` out of the `try` so an unexpected outcome is reported clearly.
 - [x] Step 3: Keep the `PhraseQuery` → `QUERY_ERROR` mapping in `parser.ts` and its unit tests (harmless if ERIC ever returns that error again), unless Step 1 shows it can no longer happen; if you remove it, say why in the PR.
 - [x] Step 4: Check that no user-facing docs or help text still claim ERIC rejects unfielded phrases (only `parser.ts`, the tests and the completed task mention it as of 2026-12-18).
-- [ ] Final: `npm run build && npm run test:all && npm run lint && npm run typecheck`. The ERIC live test passes.
+- [x] Final: `npm run build && npm run test:all && npm run lint && npm run typecheck`. The ERIC live test passes.
 
 ## Notes
 
