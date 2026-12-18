@@ -247,7 +247,11 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
 
 1. **共通の指示の正を AGENTS.md にする。** CLAUDE.md は `@AGENTS.md` の 1 行と、Claude だけに関わる注意（skills・hooks・settings）だけの薄いファイルにする。CLAUDE.md を消して AGENTS.md だけにもできるが、Claude 側の設定の既定に頼ることになるので、取り込む形を勧める。
 2. **役割は、どの提供元でも読める形にする。** `CLAUDE.local.md` は Claude だけにしか効かない。代わりに gitignore した `.agent-role` に役割名を書き、AGENTS.md に「`.agent-role` があれば `spec/roles/<役割>.md` に従う」と書く。Claude は compact の後も AGENTS.md を読み直すので、役割は消えない。
-3. **skills は Claude と Codex の両方に入れる**（`--agent claude-code` と `--agent codex`）。グローバルの CLAUDE.md と `gh` のラッパーが `--agent claude-code` に固定している点は、別に直す必要がある（ユーザー全体の設定なので、このリポジトリの外の作業）。
+3. **skills は Claude と Codex の両方に入れる**（`--agent claude-code` で `.claude/skills`、`--agent codex` で `.agents/skills`）。
+   - Claude Code（2.1.351）は `.agents/skills` を読まない見込み。本体の文字列では、`.agents/skills` は Cursor からの取り込みの文脈にしか出てこない（「自動では取り込まれない」と書かれている）。試行 2 で確かめる。
+   - `gh skill install` の `--agent` は 1 つしか取れないので、2 回入れる。`gh skill update --all` はすべての置き場所を見るので、更新は 1 回で両方に効く。
+   - 片方を symlink にする方法や、AGENTS.md で Codex に `.claude/skills` を読ませる方法もある。ただし、gh の更新と食い違ったり、Codex が skill として自動では見つけなかったりするので勧めない。
+   - **`gh` のラッパー（dotfiles の `for_home_dir/.zsh_aliases`）を両対応にする。** `--agent` の指定が無いときに、リポジトリに `AGENTS.md` か `.agents/` があれば、Codex 側にも入れる。無いリポジトリは今のまま Claude 側だけにする（全プロジェクトに `.agents/skills` が増えないようにするため）。グローバルの CLAUDE.md（dotfiles の `for_home_dir/.claude/CLAUDE.md`）の「Agent skills」の節も合わせて直す。どちらも dotfiles のリポジトリの編集なので、承認を得てから行う。
 4. **危ない操作の防止は、提供元に依存しない層に移す。** main のブランチ保護（force push と削除の禁止。必要なら PR 必須）と、husky の pre-push で force push を止める。Claude の hook（block-force-push）は二重の守りとして残す。
 5. これが揃えば、Codex にも実装を任せられる。それまでは「Codex は読むだけの作業」の制限を続ける。
 
