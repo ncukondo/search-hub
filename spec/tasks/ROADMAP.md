@@ -146,6 +146,7 @@ This file tracks high-level progress. For implementation details, see individual
 | 137 | Rate Limiter Backoff Jitter (#4) | 5 | ✅ Completed | [20260713-01](completed/20260713-01-rate-limiter-backoff-jitter.md) |
 | 138 | Provider Block Omission (`providers.<db>.omits`) (#155) | 115, 116 | ✅ Completed | [20261016-01](completed/20261016-01-provider-omits-block.md) |
 | 139 | Invoke t3-worktree Hooks with bash (ADR-007 trial cycle) | - | ✅ Completed | [20261218-01](completed/20261218-01-hook-bash-invocation.md) |
+| 140 | Fix ERIC Live API Test for Unfielded Phrase Queries | 7 | Planned | [20261218-02](20261218-02-eric-unfielded-phrase-api-test.md) |
 
 ## Development Flow
 
