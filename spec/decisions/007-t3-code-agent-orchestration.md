@@ -281,6 +281,7 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
      - `gh skill update` は直さなくてよい。
    - search-hub と reference-manager は、移行の手順 5・6 で 1 回だけ移す（ラッパーの問いに答えるか `--link-skills`）。そのあと commit する（symlink は git にモード 120000 で入り、worktree にもそのまま入る）。
    - グローバルの CLAUDE.md の「Agent skills」の節も、この形に合わせて書き直す。ラッパーと CLAUDE.md は、どちらも dotfiles の編集なので、承認を得てから行う。
+   - （進み具合）2026-12-18、dotfiles のスレッドがブランチ `gh-skill-agents-symlink` に実装して commit した（712da85、未 push）。偽の gh で 56 項目、本物の `gh skill install` でも symlink を通って `.agents/skills` に入ることを確かめた。push の可否は先生の判断待ち。マージされるまでは今のラッパーのまま。
    - （訂正）先に「symlink は gh の更新と食い違うので勧めない」と書いたのは、確かめていない推測だった。試した結果、問題は無かった。
    - 試すときの事故: `gh skill update --all --force` はユーザーの全体の範囲も対象にするため、`~/.agents/skills/playwright` も入れ直した。中身は agent-skills の main と同じ版で、frontmatter の並び順が変わっただけ。今後、確かめるときは skill 名を指定する。
 4. **危ない操作の防止は、提供元に依存しない層に移す。** main のブランチ保護（force push と削除の禁止。必要なら PR 必須）と、husky の pre-push で force push を止める。Claude の hook（block-force-push）は二重の守りとして残す。
