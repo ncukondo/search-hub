@@ -21,9 +21,9 @@ Agent: lighter, second-opinion: no
 
 ## Implementation Steps
 
-- [ ] Step 1: In `.claude/settings.json`, change the four t3-worktree hook commands (check-worker-launch, ensure-setup, validate-worktree-path, block-force-push) from `"\"$CLAUDE_PROJECT_DIR/...sh\""` to `"bash \"$CLAUDE_PROJECT_DIR/...sh\""`. Keep timeouts and status messages.
-- [ ] Step 2: Verify each hook still works when invoked the same way, e.g. `echo '{"tool_input":{"command":"git push --force"}}' | bash .claude/skills/t3-worktree/hooks/block-force-push.sh` exits 2, and a normal command exits 0. Run validate-worktree-path from inside the worktree as well.
-- [ ] Step 3: Check that `.claude/settings.json` is valid JSON (`jq . .claude/settings.json`).
+- [x] Step 1: In `.claude/settings.json`, change the four t3-worktree hook commands (check-worker-launch, ensure-setup, validate-worktree-path, block-force-push) from `"\"$CLAUDE_PROJECT_DIR/...sh\""` to `"bash \"$CLAUDE_PROJECT_DIR/...sh\""`. Keep timeouts and status messages.
+- [x] Step 2: Verify each hook still works when invoked the same way, e.g. `echo '{"tool_input":{"command":"git push --force"}}' | bash .claude/skills/t3-worktree/hooks/block-force-push.sh` exits 2, and a normal command exits 0. Run validate-worktree-path from inside the worktree as well.
+- [x] Step 3: Check that `.claude/settings.json` is valid JSON (`jq . .claude/settings.json`).
 
 No TypeScript changes; unit tests are not affected, but the pre-commit checks must pass.
 
