@@ -1,0 +1,8 @@
+# worktree-flow settings for search-hub (see .agents/skills/worktree-flow/SKILL.md)
+spec_entry   = "spec/README.md"
+tasks_dir    = "spec/tasks"
+roadmap      = "spec/tasks/ROADMAP.md"
+roles_dir    = "spec/roles"
+check        = "npm run test:all && npm run lint && npm run typecheck"
+merge_method = "squash"
+max_workers  = 4
