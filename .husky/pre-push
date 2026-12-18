@@ -1,0 +1,28 @@
+# Block force pushes (provider-independent; Claude's block-force-push hook
+# does not apply to Codex and other agents). See ADR-007.
+#
+# git passes "<local ref> <local sha> <remote ref> <remote sha>" per ref.
+# - deleting a remote branch (local sha all zeros): allowed
+# - creating a new remote branch (remote sha all zeros): allowed
+# - updating: allowed only when the remote tip is an ancestor of the pushed
+#   commit (fast-forward). An unknown remote tip (not fetched) is treated as
+#   non-fast-forward.
+is_zero() {
+  case "$1" in
+    *[!0]*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -n "$local_sha" ] || continue
+  is_zero "$local_sha" && continue
+  is_zero "$remote_sha" && continue
+  if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+    echo "pre-push: refusing non-fast-forward (force) push of $local_ref to $remote_ref." >&2
+    echo "pre-push: fetch and rebase or merge instead of force pushing." >&2
+    status=1
+  fi
+done
+exit $status
