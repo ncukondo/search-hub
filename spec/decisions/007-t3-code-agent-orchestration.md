@@ -140,7 +140,7 @@ herdr/tmux に依存しないもの（そのまま残す）: `check-task-complet
 2. **既存の worktree への 2 本目のスレッド（reviewer）と、既存のリモートブランチの checkout** を試す（`existing_worktree`、`--worktree origin/<branch>`）。`freshContext` での役割の切り替えも試す。あわせて、Codex のスレッドを worktree で起動し、CLAUDE.md・skills・hooks のどれを読むかを確かめる（読むだけの作業を頼む）。後片付けは 1 と同じ。
 3. **小さな本物のタスクを 1 件**、この画面から手で回す: worker → PR → reviewer → `merge-pr.sh`（herdr 部分は手作業で代替）。
 4. **agent-skills に共通 skill（`t3-worktree` と `worktree-flow`）を作る PR**（agent-skills の main に入れる）。1〜3 で分かったことを反映する。
-5. **search-hub に共通 skill を入れ、差し替える PR**を作る。`gh skill install` で入れ、`.claude/worktree-flow.toml`・hooks の登録・settings・CLAUDE.md を差し替える。devcontainer の tmux も消す。そのあと `/implement` を 1 周回す。移行期間は herdr 版の scripts/ を消さずに残す（決定 1）。
+5. **search-hub に共通 skill を入れ、差し替える PR**を作る。`gh skill install` で入れ、`.agents/worktree-flow.toml`・hooks の登録・settings・CLAUDE.md を差し替える。devcontainer の tmux も消す。そのあと `/implement` を 1 周回す。移行期間は herdr 版の scripts/ を消さずに残す（決定 1）。
 6. **reference-manager に同じ変更を入れる**。リポジトリごとの差は設定ファイルに寄せる。
 7. 2 つのリポジトリで問題が無ければ、herdr 版を削除する（両リポジトリの `scripts/` の herdr 系、`orchestrate` などの skill、devcontainer の tmux）。agent-skills の `herdr-worktree` は、使っている yaml-form-cli を移すまで残す。
 
@@ -202,6 +202,16 @@ bluewind の試行 C・D（t3 v0.1.16）で、プロジェクトの setup script
 
 設定の `setup` は `auto`（lockfile で判定）、任意のコマンド、`none` の 3 つにする。`project`（T3 に任せる）はやめる。設定ファイルは `.agents/t3-worktree.toml`・`.agents/worktree-flow.toml` に置く（Claude 以外からも読めるように）。
 
+### 手順 4 の成果（2026-12-18）
+
+agent-skills の PR #23（https://github.com/ncukondo/agent-skills/pull/23、ブランチ `feat/t3-worktree-skills`、head 08c17a0、未マージ）。`skills/t3-worktree` と `skills/worktree-flow` を追加した。
+
+- テスト: 偽の t3・t3ctl・gh・npm を使い、t3-worktree が 182 件、worktree-flow が 71 件、すべて成功した（依頼元のスレッドでも実行し直して確かめた）。本物の T3 では読み取りしかしていない。
+- 設定ファイルは `.agents/*.toml` を先に読み、無ければ `.claude/*.toml` を読む。
+- 準備は、待機の指示で起動 → 起動スクリプトが worktree で準備を実行 → 本来の指示を送る、の順。失敗したら指示を送らず、終了コード 3 で止める。ensure-setup の hook は、画面から作ったスレッドのための安全網。
+- 作業指示から足したもの: spawn の `--ending pr|report|none`・`--setup`・`--dry-run`・`--role-file`、worktree-flow の `spawn-worker.sh`（max_workers を超えると終了コード 4）・`spawn-reviewer.sh`。タスクファイルの曖昧一致は、候補が 1 つのときだけ移す。
+- 確かめていないこと: (1) 同じ名前のローカルブランチがあるときの `t3 thread start --worktree --branch` の動き（spawn が先に断るので実害は無い）。(2) setup が長いときの SessionStart hook の timeout の上限（600 秒を勧めている）。(3) t3ctl への要望 R2・R3・R4・R6・R9 は未対応。R3（archive）と R6（--fresh）は、t3ctl に入れば自動で使う。
+
 ### 指揮役を置くか（決定 2 の比較）
 
 | | A. 指揮役を置く（今の `/implement` を T3 に移す） | B. 置かない（各スレッドが自分で進め、先生が画面で見る） | C. 小さな指揮役を置く（推奨） |
@@ -225,15 +235,15 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
    - `spawn-agent.sh <branch> [--create|--pr <n>|--existing] [--role <r>] [--title] [-- <prompt>]`、`monitor-agents.sh`、`wait-agents.sh`、`send-to-agent.sh`、`kill-agent.sh`、`remove-worktree.sh`
    - 中身は `t3 thread start --worktree` と t3ctl（R1〜R9）。worktree の setup（`npm ci` など）は lockfile から判定する（`herdr-worktree` と同じ）。T3 のプロジェクトの setup script を使うかどうかも選べるようにする。
    - hook のスクリプト（worktree の置き場所の強制、手動起動の防止）も同梱する。settings.json への登録は各リポジトリで行う。
-   - **worktree の準備はリポジトリごとに差し替えられるようにする**（bluewind からの要望 1）。設定（例: `.claude/t3-worktree.toml` の `setup`）で次の 3 つから選ぶ。
+   - **worktree の準備はリポジトリごとに差し替えられるようにする**（bluewind からの要望 1）。設定（例: `.agents/t3-worktree.toml` の `setup`）で次の 3 つから選ぶ。
      - `auto`（既定）: lockfile から判定する（npm/pnpm/yarn）。
      - `"<コマンド>"`: そのコマンドを worktree で実行する。
-     - `project`: T3 のプロジェクトの setup script（`runOnWorktreeCreate`）に任せ、skill 側では何もしない。bluewind は `cargo xtask wt-init` をここに登録する予定。
+     - `none`: 何もしない。（当初の `project`（T3 の setup script に任せる）は、agent が作る worktree では動かないためやめた。bluewind は `setup = "cargo xtask wt-init"` と書く）
      - lockfile が無く設定も無いときは、何もしないことを警告として出す（黙って何もしないことにしない）。
    - **マージはこの層の外に置く**（bluewind からの要望 2）。`t3-worktree` はマージをしない。worker の終わり方の既定は「PR を作り、`PR <URL>, head <SHA>, checks <状態>` を報告して止まる」とする。`remove-worktree.sh <branch>` はマージと関係なく単独で呼べるようにする（スレッドの interrupt・archive → `git worktree remove` → 必要なら `--delete-branch`）。マージは `worktree-flow` か、各リポジトリの手順で行う。
    - **フォルダ名からブランチ名を作らない。** T3 の worktree のフォルダ名は `<ブランチの / を - に>-<16 桁の 16 進>` なので、ブランチは `git branch --show-current`、パスは `git worktree list --porcelain` かスレッドの `worktreePath` から取る（bluewind の注意。試行 1 の結果とも一致する）。
    - `t3-worktree` だけを使うリポジトリ（bluewind）があるので、この層は `worktree-flow` に依存しないように作る。
-2. **`worktree-flow`**（上の層。タスク → PR → レビュー → マージの流れ）: 今の implement / review / fix-reviews / merge-pr / code-with-task / review-pr / pr-comments / status と roles の共通部分、`check-task-completion.sh`、`merge-pr.sh` を入れる。リポジトリごとの差は **`.claude/worktree-flow.toml`** に書く。
+2. **`worktree-flow`**（上の層。タスク → PR → レビュー → マージの流れ）: 今の implement / review / fix-reviews / merge-pr / code-with-task / review-pr / pr-comments / status と roles の共通部分、`check-task-completion.sh`、`merge-pr.sh` を入れる。リポジトリごとの差は **`.agents/worktree-flow.toml`** に書く。
 
    ```toml
    spec_entry   = "spec/README.md"        # reference-manager は "spec/_index.md"
