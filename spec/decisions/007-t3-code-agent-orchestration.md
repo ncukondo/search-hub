@@ -12,7 +12,7 @@ Proposed（2026-12-18 作成。調査と移行案のみ。実装は近藤先生�
 2. 指揮役のスレッドを置くかどうかは、比較して決める（→「指揮役を置くか」の節。推奨は「小さな指揮役を置く」）。
 3. 共通部分は、**ほかのリポジトリでも使える共通の skill**にする（→「共通 skill の設計」の節）。
 4. devcontainer の tmux は**残さない**。
-5. T3 のプロジェクト名は **`search-hub` に直す**。この画面のスレッドは auto モードのため、T3 にプロジェクト設定の変更を断られた。先生が画面で直すか、`t3 project rename 62070c0f-f2d5-46bb-8a26-501ed36cd455 search-hub` を実行する。
+5. T3 のプロジェクト名は **`search-hub` に直した**（`t3 project rename`。MCP の `t3_project_update` は、auto モードのスレッドからは断られた）。
 6. このメモをいつまで残すかは「このメモの扱い」の節。
 
 追加の決定（2026-12-18、近藤先生の回答）:
@@ -143,6 +143,30 @@ herdr/tmux に依存しないもの（そのまま残す）: `check-task-complet
 6. **reference-manager に同じ変更を入れる**。リポジトリごとの差は設定ファイルに寄せる。
 7. 2 つのリポジトリで問題が無ければ、herdr 版を削除する（両リポジトリの `scripts/` の herdr 系、`orchestrate` などの skill、devcontainer の tmux）。agent-skills の `herdr-worktree` は、使っている yaml-form-cli を移すまで残す。
 
+### 試行 1 の結果（2026-12-18 実施、後片付け済み）
+
+`t3 thread start . - --worktree origin/main --branch chore/t3-trial --title search-hub-t3-trial --provider claudeAgent --model claude-opus-5-5 --json` で、捨てスレッドを起動した。run は約 35 秒で completed になった。
+
+| 確かめたこと | 結果 |
+|---|---|
+| worktree の場所 | `~/.t3/worktrees/search-hub/chore-t3-trial-1263aac45c441b46`（`<プロジェクト名>/<ブランチの / を - に>-<ハッシュ>`）。**パスはブランチ名から計算できない**ので、`git worktree list --porcelain` かスレッドの `worktreePath` で引く必要がある。`--git-common-dir` は本体の `.git` |
+| CLAUDE.md の読み込み | **読み込まれた。** `~/.claude.json` では信頼済みのフォルダの外だが、本体のリポジトリの信頼が効いている。最大のリスクは解消した |
+| skills | code-with-task・implement・review-pr とも使えた |
+| hooks | validate-worktree-path と block-force-push は効いた（PreToolUse）。SessionStart の check-worker-launch でも止まらなかった |
+| `npm ci` | 約 6 秒で成功。作業ツリーは汚れない |
+| gh | 認証も PR の一覧も使えた |
+| 承認待ち | 一度も止まらなかった（auto） |
+| `T3CODE_THREAD_ID` | 設定されていた（`CLAUDE_WORKER_ID` は無い） |
+| `.claude/settings.local.json` | 無い。serena の MCP は接続に失敗していた |
+
+分かった直すべき点:
+
+- **プロジェクトに既定のモデルが無いと、`t3 thread start` は `--provider` と `--model` を求める。** スクリプトでは t3ctl の継承の規則を使うか、プロジェクトの既定モデルを決めておく。
+- **`validate-worktree-path.sh` は、worktree の中では許可先を誤る。** `$CLAUDE_PROJECT_DIR` のフォルダ名からリポジトリ名を作っているため、worktree のフォルダ名（`chore-t3-trial-…`）が入ってしまう。herdr の worktree でも同じだった（既存の不具合）。共通 skill では、`git rev-parse --git-common-dir` から本体のリポジトリ名を取る。
+- **setup で `.claude/settings.local.json` を書く必要がある**（serena の有効化）。共通 skill の spawn で書くか、プロジェクトの setup script で書く。
+- 後片付けは `t3_thread_organize archive` → `git worktree remove` → `git branch -D` の順で問題なかった。スレッドのアーカイブは MCP からしかできない（CLI に無い。要望 R3）。
+- R5（worktree の信頼の判定）の正しさが確かめられた。t3ctl の `trust` は、`--git-common-dir` で本体に読み替えて判定すればよい。
+
 ### 指揮役を置くか（決定 2 の比較）
 
 | | A. 指揮役を置く（今の `/implement` を T3 に移す） | B. 置かない（各スレッドが自分で進め、先生が画面で見る） | C. 小さな指揮役を置く（推奨） |
@@ -201,7 +225,7 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
 
 ### リスク
 
-- **worktree で CLAUDE.md と skills が読まれないおそれ**（最重要）。T3 の worktree は信頼済みのフォルダの外にできる。読まれないと役割も hooks も効かないまま、auto モードで動く。→ 手順 1 で最初に確かめる。だめなら、T3 の worktree の置き場所を信頼済みのフォルダの下にできるか、`~/.claude.json` の扱いを先生と相談する。
+- ~~worktree で CLAUDE.md と skills が読まれないおそれ~~ → 試行 1 で読まれることを確かめ、解消した。T3 の版が変わったら確かめ直す。
 - **t3ctl の status/interrupt は非公開のローカル API に頼っている**。`t3 update` で壊れうる。→ 監視は公開 CLI（`t3 thread show/list`）と MCP を主にし、t3ctl の検証（`bash test/t3ctl.sh`）を更新のたびに行う。
 - **T3 のサーバーが止まると全 agent が止まる**（herdr も同じだが、T3 は systemd のサービス）。
 - **worktree が残る**。スレッドを消しても worktree は残る。→ `merge-pr.sh` で必ず消す。`/status` に「スレッドの無い worktree」の一覧を足す。
@@ -231,4 +255,5 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
 
 ## 要確認（先生の判断が要る点）
 
-1. T3 のプロジェクト名の変更（`t3 project rename 62070c0f-f2d5-46bb-8a26-501ed36cd455 search-hub`）を、先生が行うか。この画面から行うには、スレッドを full-access にする必要がある。
+1. （済）T3 のプロジェクト名は、先生の指示で `t3 project rename` を使って `search-hub` に直した。
+2. プロジェクトの既定モデル（`defaultModelSelection`）を決めるか。決めない場合は、spawn のたびに委譲元のモデルを引き継ぐ。
