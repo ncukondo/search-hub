@@ -110,7 +110,7 @@ herdr/tmux に依存しないもの（そのまま残す）: `check-task-complet
 | npm install / serena の有効化 | T3 プロジェクトの setup script（`runOnWorktreeCreate: true`）: `npm ci && mkdir -p .claude && printf '{"enableAllProjectMcpServers":true,"enabledMcpjsonServers":["serena"]}' > .claude/settings.local.json` | `launch-agent.sh` の該当部分は捨てる |
 | agent の起動 | 上と同じ 1 コマンド。権限は T3 の `auto`。モデルは t3ctl の継承規則に従う | `launch-agent.sh` は捨てる（`spawn-*.sh` に吸収） |
 | 役割の付与 | 最初の指示の冒頭に「`CLAUDE.local.md` に `<!-- role: implement -->` を書いてから `spec/roles/implement.md` に従え」。Worker Scope も同じ場所に書く。`.gitignore` に `CLAUDE.local.md` を追加。CLAUDE.md の「Agent Role」節は、CLAUDE.local.md を見るように書き換える | `set-role.sh` は捨てる |
-| reviewer の起動 | 実装の worktree をそのまま使う（今と同じ）: MCP なら `t3_thread_launch` の `existing_worktree`。CLI に無いため、t3ctl への要望 R2 が入るまでは、**同じスレッドに `freshContext` で review を送る**か、MCP で起動する。worktree の無い PR（`/review` で一括）は `--worktree origin/<branch>` で別ブランチ名の checkout を作る（試行で確かめる） | `spawn-reviewer.sh` は残して中身を差し替え |
+| reviewer の起動 | 実装の worktree をそのまま使う（今と同じ）: `spawn-agent.sh <branch> --attach`（t3ctl の `spawn --existing-worktree`。R2 は 2026-12-18 に入った）。同じスレッドに `send-to-agent.sh --fresh` で review を送ってもよい。t3ctl が古い環境では MCP の `t3_thread_launch`（`existing_worktree`）。worktree の無い PR（`/review` で一括）は `--worktree origin/<branch>` で別ブランチ名の checkout を作る（試行で確かめる） | `spawn-reviewer.sh` は残して中身を差し替え |
 | 指示の送信 | `t3ctl send <thread> "<text>"`（中では `t3 thread send`）。動いていれば次のターンに入るので、Enter の再送も状態確認も不要 | `send-to-agent.sh` は t3ctl を呼ぶ薄いラッパーとして残す（名前互換のため） |
 | 状態の監視 | `t3ctl status --json` をこのプロジェクト・タイトル接頭辞で絞る。`waiting`（承認・質問待ち）が今の `permission` に当たる | `monitor-agents.sh` / `check-agent-state.sh` は残して中身を差し替え |
 | 完了の検知 | (a) 指揮役が T3 の中: worker 1 つごとに `t3ctl wait <thread> --timeout 7200` をバックグラウンドで走らせ、終わったら起こされる（あるいは MCP の `t3_thread_wait` / `notifyOnCompletion`）。CI とレビューは `watch_pull_request`。(b) 外から: `t3ctl wait`。run の終わりがはっきりわかるので、「起動ダイアログが idle に見える」問題は無くなる。完了の判定（PR・CI・レビュー）は今の `check-task-completion.sh` をそのまま使う | `orchestrate.sh`・イベントファイル・`/orchestrate` skill は捨てる |
@@ -339,6 +339,8 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
 
 ### agent-manager（t3ctl）への要望
 
+（2026-12-18 時点: R1〜R7 は t3ctl に入った（`spawn --worktree`・`spawn --existing-worktree`・`archive`/`unarchive`/`archive --remove-worktree`・`status --project/--branch`・worktree の信頼・`send --fresh`・`wait --exit-status`）。あわせて `settle`/`unsettle` も入った。R8 は、t3ctl が新しく登録するプロジェクトの名前をフォルダ名にすることで対応（既存のプロジェクトも改名済み）。R9 は別の設計メモで検討中。t3-worktree の skill は R2・R3・R6・R7 を自動で使う。）
+
 - **R1** `spawn --worktree <base> --branch <name>`: `t3 thread start --worktree/--branch` を渡す。出力に `WORKTREE: <パス>` と `BRANCH:` を足す。
 - **R2** `spawn --existing-worktree <path>`: 既存の worktree に 2 本目のスレッドを起動する（reviewer 用。CLI に無いので、ローカル API の `existing_worktree`）。
 - **R3** `archive <target>`（と、要るなら `unarchive`）: CLI に無いのを補う。可能なら `--remove-worktree` で、スレッドの worktree を `git worktree remove` まで行う。
@@ -359,7 +361,7 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
 - **worktree が残る**。スレッドを消しても worktree は残る。→ `merge-pr.sh` で必ず消す。`/status` に「スレッドの無い worktree」の一覧を足す。
 - **同じ worktree で 2 本のスレッドが同時に動く**と衝突する（reviewer と fixer など）。→ 今と同じく「1 worktree につき動いているスレッドは 1 本」をスクリプトで確かめる。
 - **通知は best effort**（`notifyOnCompletion` など）。→ `t3ctl wait` と `watch_pull_request` を併用し、`/status` で取りこぼしを拾える形にする。
-- **CLI と MCP の 2 つの道**ができる。→ 手順書はスクリプトを正とし、MCP は CLI に無い操作（existing_worktree、archive）の補いだけに使う。要望が入ったら MCP の手順は消す。
+- **CLI と MCP の 2 つの道**ができる。→ 手順書はスクリプトを正とし、MCP は CLI に無い操作（existing_worktree、archive）の補いだけに使う。要望が入ったら MCP の手順は消す。（2026-12-18: R2・R3 が入り、worktree-flow と t3-worktree の手順は `--attach`・`t3ctl archive`・`t3ctl settle` に置き換えた。MCP は t3ctl が古い環境の補いとしてだけ残る）
 - 役割を CLAUDE.local.md に書かせる方式は、agent が書き忘れるおそれがある。→ spawn のスクリプトが数十秒後に `CLAUDE.local.md` の有無を確かめて警告する。
 
 ## Consequences
