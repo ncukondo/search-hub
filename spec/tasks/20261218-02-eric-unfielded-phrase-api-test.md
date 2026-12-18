@@ -24,12 +24,15 @@ Agent: lighter, second-opinion: no
 
 ## Implementation Steps
 
-- [ ] Step 1: Confirm the current ERIC behaviour with one live request (`npm run test:api -- src/providers/eric/eric.api.test.ts` or a direct call). Record what an unfielded phrase query returns now.
-- [ ] Step 2: Rewrite the live test to match the current behaviour (an unfielded phrase query succeeds and returns articles). Keep `expect.fail` out of the `try` so an unexpected outcome is reported clearly.
-- [ ] Step 3: Keep the `PhraseQuery` → `QUERY_ERROR` mapping in `parser.ts` and its unit tests (harmless if ERIC ever returns that error again), unless Step 1 shows it can no longer happen; if you remove it, say why in the PR.
-- [ ] Step 4: Check that no user-facing docs or help text still claim ERIC rejects unfielded phrases (only `parser.ts`, the tests and the completed task mention it as of 2026-12-18).
+- [x] Step 1: Confirm the current ERIC behaviour with one live request (`npm run test:api -- src/providers/eric/eric.api.test.ts` or a direct call). Record what an unfielded phrase query returns now.
+- [x] Step 2: Rewrite the live test to match the current behaviour (an unfielded phrase query succeeds and returns articles). Keep `expect.fail` out of the `try` so an unexpected outcome is reported clearly.
+- [x] Step 3: Keep the `PhraseQuery` → `QUERY_ERROR` mapping in `parser.ts` and its unit tests (harmless if ERIC ever returns that error again), unless Step 1 shows it can no longer happen; if you remove it, say why in the PR.
+- [x] Step 4: Check that no user-facing docs or help text still claim ERIC rejects unfielded phrases (only `parser.ts`, the tests and the completed task mention it as of 2026-12-18).
 - [ ] Final: `npm run build && npm run test:all && npm run lint && npm run typecheck`. The ERIC live test passes.
 
 ## Notes
+
+- Step 1 result (2026-12-18): `search="generative AI"` returns HTTP 200 with `numFound: 1672`; no PhraseQuery error. The `parser.ts` mapping is kept as a fallback.
+- Step 4: no docs or help text claim ERIC rejects unfielded phrases.
 
 - Live API tests depend on the network; if ERIC is unreachable, report it instead of skipping the test.
