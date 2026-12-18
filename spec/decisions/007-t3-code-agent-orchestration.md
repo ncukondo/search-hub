@@ -6,6 +6,15 @@ Proposed（2026-12-18 作成。調査と移行案のみ。実装は近藤先生�
 
 対象: search-hub と reference-manager の両方（同じ設計にする）。reference-manager は読んだだけで、編集していない。
 
+### 決定事項（2026-12-18、近藤先生の回答）
+
+1. herdr は**移行期間だけ**残す。両リポジトリで T3 版が動いたら削除する。
+2. 指揮役のスレッドを置くかどうかは、比較して決める（→「指揮役を置くか」の節。推奨は「小さな指揮役を置く」）。
+3. 共通部分は、**ほかのリポジトリでも使える共通の skill**にする（→「共通 skill の設計」の節）。
+4. devcontainer の tmux は**残さない**。
+5. T3 のプロジェクト名は **`search-hub` に直す**。この画面のスレッドは auto モードのため、T3 にプロジェクト設定の変更を断られた。先生が画面で直すか、`t3 project rename 62070c0f-f2d5-46bb-8a26-501ed36cd455 search-hub` を実行する。
+6. このメモをいつまで残すかは「このメモの扱い」の節。
+
 ## Context
 
 ### 現状の仕組み（search-hub, 0.25.0 / 086bf1f 時点）
@@ -76,15 +85,17 @@ herdr/tmux に依存しないもの（そのまま残す）: `check-task-complet
 ### 基本方針
 
 1. **起動・指示・監視・停止は T3 のスレッドに置き換える。** worker と reviewer は「サイドバーに出るトップレベルのスレッド」とする。先生が画面から直接見て話しかけられ、指揮役のスレッドが終わっても残るため。
-2. **入口はこれまでどおり `scripts/` のラッパーにする。** 中身を `t3 thread start --worktree` / `t3ctl` に差し替える。理由:
+2. **入口はスクリプトのラッパーにする。** 置き場所はリポジトリの `scripts/` ではなく、共通 skill の `scripts/` にする（決定 3）。中身は `t3 thread start --worktree` / `t3ctl` を呼ぶ。理由:
    - 指揮役が T3 の中（MCP あり）でも外（herdr の claude、タイマー）でも同じ手順で動く。
    - skill に「MCP の `t3_thread_launch` を呼べ」と書くと、agent が `delegate_task` を選ぶなど揺れやすい。スクリプトなら決定的で、テストもしやすい。
    - 2 つのリポジトリで同じ設計を保ちやすい。
 3. **通知はポーリングをやめ、T3 の待ち合わせに寄せる。** `orchestrate.sh` とイベントファイルは廃止する。
 4. **役割は、追跡されている CLAUDE.md ではなく `CLAUDE.local.md`（gitignore）に書く。** 最初の指示で agent 自身に書かせる。CLAUDE.local.md は Claude Code が自動で読み込むので、compact の後も役割が消えない。最初のメッセージで伝えるだけだと、compact で失われるおそれがある。
-5. **herdr は移行期間だけ残し、恒久的な二重実装にはしない**（要確認 1）。
+5. **herdr は移行期間だけ残し、恒久的な二重実装にはしない**（決定 1）。
 
 ### 機能ごとの置き換え
+
+この表の「残す」は、共通 skill（後述）に移したうえで残すという意味。リポジトリの `scripts/` に残すという意味ではない。
 
 | 機能 | 移行後 | 残す/捨てる |
 |---|---|---|
@@ -104,7 +115,7 @@ herdr/tmux に依存しないもの（そのまま残す）: `check-task-complet
 | worktree の置き場所 hook | 許可する親を T3 の worktree の置き場所に変える（移行期間は herdr と両方を許可） | 残して差し替え |
 | settings.json | `Bash(herdr …)` を消し、`Bash(t3 thread:*)`・t3ctl・`Read(<T3 の worktree の置き場所>/**)` を足す | 差し替え |
 | 上限 4 worker | `t3ctl status` で、このプロジェクトの running/waiting のスレッドを数える | 規則は残す |
-| devcontainer の tmux | herdr の仕組みとは無関係（VS Code のコンテナ用）。search-hub は `.tmux.conf` が無く壊れている | 要確認 4 |
+| devcontainer の tmux | Dockerfile の tmux のインストールと `.tmux.conf` の COPY、`devcontainer.json` の postStartCommand を消す（reference-manager は `.devcontainer/.tmux.conf` と postCreateCommand の ln も消す） | 捨てる（決定 4） |
 | `spec/README.md` の古いパス | 新しい手順（spawn-worker.sh）を指すように直す | 直す |
 
 ### スレッドの名前（タイトル）
@@ -121,9 +132,56 @@ herdr/tmux に依存しないもの（そのまま残す）: `check-task-complet
    後片付け: スレッドを archive → `git worktree remove <パス>` → `git branch -D chore/t3-trial`（push はしない）。
 2. **既存の worktree への 2 本目のスレッド（reviewer）と、既存のリモートブランチの checkout** を試す（`existing_worktree`、`--worktree origin/<branch>`）。`freshContext` での役割の切り替えも試す。後片付けは 1 と同じ。
 3. **小さな本物のタスクを 1 件**、この画面から手で回す: worker → PR → reviewer → `merge-pr.sh`（herdr 部分は手作業で代替）。
-4. **search-hub のスクリプト・skills・hooks・settings・CLAUDE.md を差し替える PR**を作り、`/implement` を 1 周回す。herdr の版は `AGENT_BACKEND=herdr` で一時的に選べるようにしておく（要確認 1）。
-5. **reference-manager に同じ変更を移す**（このときに、前述のずれも揃える）。
-6. 2 つのリポジトリで問題が無ければ、herdr の分岐・`herdr-lib.sh`・`orchestrate.sh`・`set-role.sh`・`launch-agent.sh` を削除する。
+4. **agent-skills に共通 skill（`t3-worktree` と `worktree-flow`）を作る PR**（agent-skills の main に入れる）。1〜3 で分かったことを反映する。
+5. **search-hub に共通 skill を入れ、差し替える PR**を作る。`gh skill install` で入れ、`.claude/worktree-flow.toml`・hooks の登録・settings・CLAUDE.md を差し替える。devcontainer の tmux も消す。そのあと `/implement` を 1 周回す。移行期間は herdr 版の scripts/ を消さずに残す（決定 1）。
+6. **reference-manager に同じ変更を入れる**。リポジトリごとの差は設定ファイルに寄せる。
+7. 2 つのリポジトリで問題が無ければ、herdr 版を削除する（両リポジトリの `scripts/` の herdr 系、`orchestrate` などの skill、devcontainer の tmux）。agent-skills の `herdr-worktree` は、使っている yaml-form-cli を移すまで残す。
+
+### 指揮役を置くか（決定 2 の比較）
+
+| | A. 指揮役を置く（今の `/implement` を T3 に移す） | B. 置かない（各スレッドが自分で進め、先生が画面で見る） | C. 小さな指揮役を置く（推奨） |
+|---|---|---|---|
+| 動き | メインのスレッドが worker を起動し、完了を待ち、reviewer の起動・報告・マージまで指揮する | `/implement` は起動するだけ。worker は PR を作ったら自分で CI を監視し、reviewer を起動する。マージの判断は先生がそのスレッドで出す | 指揮役は「依存順の判断・4 本の上限の順番待ち・main での後片付け（マージ・ROADMAP・タスクファイル）・まとめた報告」だけを持つ。完了の通知で起こされるときだけ動く。CI の監視とレビューの依頼は各スレッドが自分で行う |
+| 依存のあるタスクの順番、4 本の上限 | 自動で守れる | 先生が手で順番を見る | 自動で守れる |
+| main の checkout を触る処理（`merge-pr.sh` の checkout・pull・ROADMAP の更新） | 指揮役 1 か所なので衝突しない | 複数のスレッドが同時に main を触ると衝突しうる | 指揮役 1 か所に集めるので衝突しない |
+| 先生への報告 | 1 か所にまとまる | 各スレッドに散らばる（T3 の画面で一覧は見える） | 1 か所にまとまる。細部は各スレッドで見られる |
+| 指揮役の文脈の消費 | 監視のやり取りで増える。compact や作り直しが要る | 無い | 起こされたときだけなので小さい |
+| 壊れやすさ | 指揮役が止まると全体が止まる。通知の取りこぼしに弱い | 各スレッドが独立していて強い | 各スレッドは独立して進む。指揮役が止まっても、作り直して `/status` で状態を拾い直せる |
+| 作る手間 | 今の skill の書き換えで済む | roles に自分で連鎖する手順を書く必要がある | B の連鎖（CI の監視・レビューの依頼）＋ 小さな指揮役の skill |
+| 1 件だけのとき | 大げさ | ちょうどよい | 指揮役なしでも `spawn-worker` だけで回せる |
+
+**推奨は C。** 決め手は 2 つ。並列で回すときの順番・上限・main の後片付けは、1 か所に集めないと衝突する。一方で、監視そのものは T3（`watch_pull_request`、`t3ctl wait`）に任せられるので、指揮役が見張り続ける必要はもう無い。1 件だけのときは指揮役なしで回せるようにする。
+
+### 共通 skill の設計（決定 3）
+
+agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでにある（spawn / launch / monitor / check / wait / send / kill / remove-worktree。yaml-form-cli が使っている）。ただし search-hub と reference-manager はこれを使わず、自分の `scripts/` に同じようなものを持っている。これを 2 層に整理する。
+
+1. **`t3-worktree`**（下の層。どのリポジトリでも使える）: `herdr-worktree` と同じ形のスクリプトを T3 で実装する。
+   - `spawn-agent.sh <branch> [--create|--pr <n>|--existing] [--role <r>] [--title] [-- <prompt>]`、`monitor-agents.sh`、`wait-agents.sh`、`send-to-agent.sh`、`kill-agent.sh`、`remove-worktree.sh`
+   - 中身は `t3 thread start --worktree` と t3ctl（R1〜R8）。worktree の setup（`npm ci` など）は lockfile から判定する（`herdr-worktree` と同じ）。T3 のプロジェクトの setup script を使うかどうかも選べるようにする。
+   - hook のスクリプト（worktree の置き場所の強制、手動起動の防止）も同梱する。settings.json への登録は各リポジトリで行う。
+2. **`worktree-flow`**（上の層。タスク → PR → レビュー → マージの流れ）: 今の implement / review / fix-reviews / merge-pr / code-with-task / review-pr / pr-comments / status と roles の共通部分、`check-task-completion.sh`、`merge-pr.sh` を入れる。リポジトリごとの差は **`.claude/worktree-flow.toml`** に書く。
+
+   ```toml
+   spec_entry   = "spec/README.md"        # reference-manager は "spec/_index.md"
+   tasks_dir    = "spec/tasks"
+   roadmap      = "spec/tasks/ROADMAP.md"
+   roles_dir    = "spec/roles"            # 無ければ skill 同梱の既定の roles
+   check        = ["npm run test:all", "npm run lint", "npm run typecheck"]
+   merge_method = "squash"
+   max_workers  = 4
+   ```
+
+- リポジトリに残すもの: そのリポジトリだけの skill（reference-manager の code-with-task-local・review-pr-local・readme-update・update-spec・cleanup-roadmap、両方の create-task・review-task・test）、`build-binary.sh`、`validate-vitest.sh`、`block-force-push.sh`（これも共通にできる）。
+- 入れ方: `gh skill install ncukondo/agent-skills t3-worktree`・`worktree-flow`。直すときは agent-skills で直して main に入れ、各リポジトリで入れ直す（グローバルの CLAUDE.md の作法どおり）。
+- `/implement` などの呼び名は今のまま使えるようにする（skill 名を合わせるか、薄い skill を残す）。
+- t3ctl は agent-manager にあるので、`t3-worktree` は t3ctl に依存する。t3ctl が無い環境では、`t3` CLI だけで動く範囲（起動・送信・表示）に落ちる形にする。
+
+### このメモの扱い（決定 6）
+
+- **移行が終わるまで**（手順 7 まで）は、このメモを移行の作業記録として更新し続ける。
+- 移行が終わったら、ADR として**短くして残す**ことを推奨する。残すのは「何をなぜ決めたか」（Context の要約・Decision・Consequences・決定事項）だけ。依存箇所の一覧・試行の手順・要望・リスクは消す。使い方の説明は共通 skill の SKILL.md が正になるので、ここには書かない。Status は Accepted にする。
+- 開発の進め方は製品の設計ではないので ADR に残さない、という考え方もある。その場合は、移行が終わった時点でこのファイルを削除し、経緯は git の履歴と agent-skills の PR に任せる。
 
 ### agent-manager（t3ctl）への要望
 
@@ -168,9 +226,7 @@ herdr/tmux に依存しないもの（そのまま残す）: `check-task-complet
 
 ## 要確認（先生の判断が要る点）
 
-1. herdr を代替としてどこまで残すか: (a) 移行期間だけ `AGENT_BACKEND=herdr` で選べるようにして、両リポジトリで動いたら削除（推奨）／(b) agent-manager と同じく恒久的な代替として残す。
-2. 指揮役（`/implement`）を、これからも「メインのスレッドは指揮だけ」とするか。T3 なら、先生が各スレッドを直接見られるので、指揮役を置かず `/implement` を「起動と後片付けのコマンド集」に軽くする選択肢もある。
-3. 共通のスクリプトと skills を、`ncukondo/agent-skills` の 1 つの skill（例: `worktree-dev`）にまとめ、`gh skill install` で両リポジトリに配るか。今は 2 つのリポジトリに複製されていて、すでにずれている。
-4. devcontainer の tmux: 残す／消す。search-hub の `.devcontainer/.tmux.conf` が無いこと（ビルドが失敗するはず）を直すかも含めて。
-5. T3 のプロジェクト名（今は `search-hub-t3-migration`）を `search-hub` に直すか。
-6. メモの置き場所: 開発の進め方の決定として `spec/decisions/`（ADR）に置いた。開発用の別の場所が良ければ移す。
+1. 指揮役: 推奨の C（小さな指揮役）でよいか。
+2. 共通 skill を 2 層（`t3-worktree` と `worktree-flow`）に分けるか、1 つにまとめるか。名前もこれでよいか。
+3. 移行が終わったあと、このメモを短い ADR として残すか、削除するか。
+4. T3 のプロジェクト名の変更（`t3 project rename 62070c0f-f2d5-46bb-8a26-501ed36cd455 search-hub`）を、先生が行うか。この画面から行うには、スレッドを full-access にする必要がある。
