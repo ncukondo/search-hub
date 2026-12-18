@@ -47,3 +47,6 @@ searches/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Agent role of a worktree (written by t3-worktree spawn-agent.sh)
+.agent-role

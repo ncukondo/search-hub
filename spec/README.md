@@ -67,19 +67,18 @@ spec/
    - Order tasks by dependency (least dependent first)
    - Include test cases for TDD
 
-5. **TDD Implementation** - Create a branch and work in git worktree
-   - `git worktree add /workspaces/search-hub--<branch> -b <branch>`
-   - Write tests first, then implement
-   - Follow TDD cycle: Red → Green → Refactor
+5. **TDD Implementation** - Each task runs in its own worktree as a T3 Code worker thread
+   - Spawn with `/implement` (worktree-flow: `.agents/skills/worktree-flow/scripts/spawn-worker.sh <branch> <task-keyword>`); see `.agents/skills/worktree-flow/references/implement.md`
+   - The spawn script creates the branch and worktree and runs the setup (`npm ci`); agents never create worktrees themselves
+   - The worker follows `spec/roles/implement.md`: write tests first, then implement (Red → Green → Refactor), open a PR, report `PR <URL>, head <SHA>, checks <state>` and stop
 
 6. **Integration Testing** - Test end-to-end flows
    - Verify all components work together
    - Run full test suite
 
-7. **Cleanup** - Finalize the work
-   - Merge branch and remove worktree
-   - Archive completed task files to `tasks/completed/`
-   - Update `tasks/ROADMAP.md` status
+7. **Cleanup** - Finalize the work (on main, after the user approves the merge)
+   - Merge and clean up with `/merge-pr` (`.agents/skills/worktree-flow/scripts/merge-pr.sh <PR>`: merges, removes the thread's worktree and branch, moves the task file to `tasks/completed/`)
+   - Update `tasks/ROADMAP.md` status and commit
 
 ### Reading Order by Task Type
 
