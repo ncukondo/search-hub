@@ -14,6 +14,14 @@ Why this task is needed and what problem it solves.
 - `src/xxx/feature.ts`
 - `src/xxx/feature.test.ts` (co-located)
 
+## Agent (optional)
+
+Agent: same, second-opinion: no
+
+<!-- Relative model intent for the worker (ADR-007, worktree-flow references/model-policy.md):
+     same (default, as the caller) | lighter (docs/mechanical) | stronger (design decisions, hard bugs, security).
+     second-opinion: yes asks another provider for a comment-only review. Never write model names. Delete this section if not needed. -->
+
 ## Implementation Steps
 
 Each step follows the TDD cycle:
