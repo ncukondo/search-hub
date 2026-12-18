@@ -343,7 +343,7 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
 - **R2** `spawn --existing-worktree <path>`: 既存の worktree に 2 本目のスレッドを起動する（reviewer 用。CLI に無いので、ローカル API の `existing_worktree`）。
 - **R3** `archive <target>`（と、要るなら `unarchive`）: CLI に無いのを補う。可能なら `--remove-worktree` で、スレッドの worktree を `git worktree remove` まで行う。
 - **R4** `status --project <path>` と、`--json` に `branch`・`worktreePath`・`waitingForInput` を入れる。ブランチからスレッドを引けるようにする。
-- **R5** worktree の信頼の判定: `trust` が worktree のパスを `git rev-parse --git-common-dir` で本体のリポジトリに読み替えて判定する（今のままだと `~/.t3/worktrees/…` は「信頼されていない」で止まる見込み）。合わせて、T3 の worktree で CLAUDE.md と skills が読まれることを、t3ctl の検証記録に足す。
+- **R5** worktree の信頼の判定: `trust` が worktree のパスを `git rev-parse --git-common-dir` で本体のリポジトリに読み替えて判定する（今のままだと `~/.t3/worktrees/…` は「信頼されていない」で止まる見込み）。合わせて、T3 の worktree で CLAUDE.md と skills が読まれることを、t3ctl の検証記録に足す。（2026-12-18: `~/.t3/worktrees` が信頼済みになったので、急ぎではなくなった）
 - **R6** `send --fresh`（`freshContext`）: 文脈を消して続きをやらせる（kill + 再起動の代わり）。
 - **R7** `wait` の終了理由を終了コードで分ける（completed / failed・interrupted / waiting（承認・質問待ち）/ 時間切れ）。指揮役のバックグラウンド待ちで使う。
 - **R8** 同じパスに T3 プロジェクトが複数あるときの選び方を決める（今のプロジェクトは `search-hub-t3-migration` という名前）。
@@ -353,6 +353,7 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
 ### リスク
 
 - ~~worktree で CLAUDE.md と skills が読まれないおそれ~~ → 試行 1 で読まれることを確かめ、解消した。T3 の版が変わったら確かめ直す。
+  - 2026-12-18: 先生が `~/.t3/worktrees` を Claude Code で信頼済みにした（agent-manager が `t3ctl trust` で確認）。本体の信頼を借りなくても読まれる見込み。それまでの実績: 試行 1、手順 5 の worker、PR #159 の worker と reviewer（reviewer では force push を止める hook が実際に働いた）。次の試行（タスク 140 など）でも、CLAUDE.md・skills・hooks が読まれるかを確かめる。
 - **t3ctl の status/interrupt は非公開のローカル API に頼っている**。`t3 update` で壊れうる。→ 監視は公開 CLI（`t3 thread show/list`）と MCP を主にし、t3ctl の検証（`bash test/t3ctl.sh`）を更新のたびに行う。
 - **T3 のサーバーが止まると全 agent が止まる**（herdr も同じだが、T3 は systemd のサービス）。
 - **worktree が残る**。スレッドを消しても worktree は残る。→ `merge-pr.sh` で必ず消す。`/status` に「スレッドの無い worktree」の一覧を足す。
