@@ -20,6 +20,7 @@ Proposed（2026-12-18 作成。調査と移行案のみ。実装は近藤先生�
 7. 指揮役は **C（小さな指揮役）** にする。
 8. 共通 skill は **2 層**（`t3-worktree` と `worktree-flow`）にする。
 9. 移行が終わったら、このメモは**短くして ADR として残す**。
+10. モデルは**起動元と同じものを基本にし、タスクに応じて柔軟に変える**。プロジェクトの既定モデルは固定しない（→「モデルの選び方」の節）。
 
 ## Context
 
@@ -136,7 +137,7 @@ herdr/tmux に依存しないもの（そのまま残す）: `check-task-complet
    `t3 thread start . "<確認用の指示>" --worktree origin/main --branch chore/t3-trial --title search-hub-t3-trial --json`
    確かめること: worktree のパス、setup script が動いたか、**CLAUDE.md と .claude/skills が読み込まれているか**（role の節を引用させ、skill の一覧を出させる）、hooks（validate-worktree-path / check-worker-launch / block-force-push）が動くか、`gh` が使えるか、auto で承認待ちにならないか、`T3CODE_THREAD_ID` が入っているか。
    後片付け: スレッドを archive → `git worktree remove <パス>` → `git branch -D chore/t3-trial`（push はしない）。
-2. **既存の worktree への 2 本目のスレッド（reviewer）と、既存のリモートブランチの checkout** を試す（`existing_worktree`、`--worktree origin/<branch>`）。`freshContext` での役割の切り替えも試す。後片付けは 1 と同じ。
+2. **既存の worktree への 2 本目のスレッド（reviewer）と、既存のリモートブランチの checkout** を試す（`existing_worktree`、`--worktree origin/<branch>`）。`freshContext` での役割の切り替えも試す。あわせて、Codex のスレッドを worktree で起動し、CLAUDE.md・skills・hooks のどれを読むかを確かめる（読むだけの作業を頼む）。後片付けは 1 と同じ。
 3. **小さな本物のタスクを 1 件**、この画面から手で回す: worker → PR → reviewer → `merge-pr.sh`（herdr 部分は手作業で代替）。
 4. **agent-skills に共通 skill（`t3-worktree` と `worktree-flow`）を作る PR**（agent-skills の main に入れる）。1〜3 で分かったことを反映する。
 5. **search-hub に共通 skill を入れ、差し替える PR**を作る。`gh skill install` で入れ、`.claude/worktree-flow.toml`・hooks の登録・settings・CLAUDE.md を差し替える。devcontainer の tmux も消す。そのあと `/implement` を 1 周回す。移行期間は herdr 版の scripts/ を消さずに残す（決定 1）。
@@ -188,7 +189,7 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
 
 1. **`t3-worktree`**（下の層。どのリポジトリでも使える）: `herdr-worktree` と同じ形のスクリプトを T3 で実装する。
    - `spawn-agent.sh <branch> [--create|--pr <n>|--existing] [--role <r>] [--title] [-- <prompt>]`、`monitor-agents.sh`、`wait-agents.sh`、`send-to-agent.sh`、`kill-agent.sh`、`remove-worktree.sh`
-   - 中身は `t3 thread start --worktree` と t3ctl（R1〜R8）。worktree の setup（`npm ci` など）は lockfile から判定する（`herdr-worktree` と同じ）。T3 のプロジェクトの setup script を使うかどうかも選べるようにする。
+   - 中身は `t3 thread start --worktree` と t3ctl（R1〜R9）。worktree の setup（`npm ci` など）は lockfile から判定する（`herdr-worktree` と同じ）。T3 のプロジェクトの setup script を使うかどうかも選べるようにする。
    - hook のスクリプト（worktree の置き場所の強制、手動起動の防止）も同梱する。settings.json への登録は各リポジトリで行う。
 2. **`worktree-flow`**（上の層。タスク → PR → レビュー → マージの流れ）: 今の implement / review / fix-reviews / merge-pr / code-with-task / review-pr / pr-comments / status と roles の共通部分、`check-task-completion.sh`、`merge-pr.sh` を入れる。リポジトリごとの差は **`.claude/worktree-flow.toml`** に書く。
 
@@ -207,6 +208,31 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
 - `/implement` などの呼び名は今のまま使えるようにする（skill 名を合わせるか、薄い skill を残す）。
 - t3ctl は agent-manager にあるので、`t3-worktree` は t3ctl に依存する。t3ctl が無い環境では、`t3` CLI だけで動く範囲（起動・送信・表示）に落ちる形にする。
 
+### モデルの選び方（決定 10）
+
+モデルの入れ替わりは早いので、**skill やタスクにモデル名を書かない**。書くのは「どう変えたいか」という相対的な意図だけにする。それを実際のモデルに直す対応表は、1 か所（agent-manager 側）にだけ置く。
+
+**基本**: 起動元（指揮役、または spawn を呼んだスレッド）の provider・モデル・options をそのまま引き継ぐ（t3ctl の今の規則）。T3 のプロジェクトに既定モデルは設定しない。設定すると、t3ctl の規則で起動元より優先されてしまうため。
+
+**意図の指定**（spawn の引数。タスクファイルの任意の項目でも書ける）:
+
+| 意図 | 使う場面の例 | 変え方 |
+|---|---|---|
+| `same`（既定） | 普通の TDD 実装、普通のレビュー | 起動元のまま |
+| `lighter` | 文書・typo の修正、タスクファイルや ROADMAP の移動、lint の機械的な修正、CI の再実行、状態のまとめ | まず effort を 1〜2 段下げる。完全に機械的な作業なら、同じ提供元の 1 段下のモデルにする |
+| `stronger` | 設計の判断が要るタスク、仕様・ADR の決定、原因のわかりにくい不具合、セキュリティに関わる変更、大きな PR のレビュー、2 回続けて失敗したタスク | まず effort を上げる。足りなければ、同じ提供元の 1 段上のモデルにする |
+| `other-provider` | 重要な PR や大きな PR の 2 本目のレビュー、行き詰まった不具合の別の見立て、設計の代案 | 別の提供元のモデルにする（今は Claude ⇔ Codex）。結果は指揮役が元の結果と並べて先生に報告する |
+
+- **誰が決めるか**: 指揮役（または spawn を呼ぶ agent）が、タスクの内容を見て決める。タスクファイルに書いた意図があればそれを優先する（`spec/tasks/_template.md` に任意の項目 `Agent: same|lighter|stronger, second-opinion: yes/no` を足す）。
+- **途中で上げる**: 同じタスクで worker が 2 回失敗したり、CI が続けて落ちたりしたら、指揮役は `stronger` で作り直すか、`other-provider` に見立てを頼む。
+- **記録**: 使ったモデルと理由を、起動時の `MODEL:` 行と指揮役の報告に残す。費用と結果をあとで見比べられるようにするため。
+- **対応表**: 意図を実際のモデルに直す表（provider ごとの並び順・effort の段階・別の提供元の候補）は、agent-manager の t3ctl に 1 つだけ置く。モデルが変わったら、その表だけを直せば全リポジトリに効く。表にないモデルが起動元のときや、表のモデルが消えていたときは、起動元のままにする。今使えるのは、Claude（Opus 5.5・Sonnet 5.5・Fable 5.2・Haiku 5.5）と Codex（GPT-6.1 Terra・GPT-6 Luna）。effort の名前は provider で違う（Claude は `effort`、Codex は `reasoningEffort`）ので、表で読み替える。
+
+**別の提供元（Codex）を使うときの注意**:
+
+- Codex は CLAUDE.md・`.claude/skills`・Claude Code の hooks を読まない見込み。そのままでは、役割も force push の禁止も効かない。→ 当面は、Codex の仕事を**読むだけの作業（レビューのコメント、見立て、代案）**に限る。指示の本文に、役割（`spec/roles/review.md` の要点）と「commit・push・PR の承認をしない」を必ず書く。結果は `gh pr review --comment` か報告に限る。
+- 実装まで Codex に任せたくなったら、リポジトリに `AGENTS.md`（CLAUDE.md を指す短いもの）を置くことと、force push を防ぐ別の手段（ブランチ保護など）を検討する。試行 2 で、Codex のスレッドが worktree で何を読むかを確かめる。
+
 ### このメモの扱い（決定 6）
 
 - **移行が終わるまで**（手順 7 まで）は、このメモを移行の作業記録として更新し続ける。
@@ -222,6 +248,8 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
 - **R6** `send --fresh`（`freshContext`）: 文脈を消して続きをやらせる（kill + 再起動の代わり）。
 - **R7** `wait` の終了理由を終了コードで分ける（completed / failed・interrupted / waiting（承認・質問待ち）/ 時間切れ）。指揮役のバックグラウンド待ちで使う。
 - **R8** 同じパスに T3 プロジェクトが複数あるときの選び方を決める（今のプロジェクトは `search-hub-t3-migration` という名前）。
+
+- **R9** モデルを意図で選ぶ: `spawn --tier same|lighter|stronger`・`--other-provider`。意図を実際のモデルと effort に直す対応表（provider ごとの並び順、effort の段階、別の提供元の候補、`effort` と `reasoningEffort` の読み替え）を t3ctl に 1 つだけ置く。表で決められないときは起動元のままにし、`MODEL:` 行に由来を出す。
 
 ### リスク
 
@@ -256,4 +284,4 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
 ## 要確認（先生の判断が要る点）
 
 1. （済）T3 のプロジェクト名は、先生の指示で `t3 project rename` を使って `search-hub` に直した。
-2. プロジェクトの既定モデル（`defaultModelSelection`）を決めるか。決めない場合は、spawn のたびに委譲元のモデルを引き継ぐ。
+2. （済）プロジェクトの既定モデルは決めない。起動元を引き継ぎ、タスクに応じて変える（決定 10）。
