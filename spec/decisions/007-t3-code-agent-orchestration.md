@@ -252,7 +252,14 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
    - `gh skill install --agent claude-code` は、symlink を通って `.agents/skills` に書き込む。Codex などはそこを読む。
    - `gh skill list` には、同じ skill が「claude-code」と「codex など」の 2 行で出る。`gh skill update` も 2 回書き込むが、同じファイルなので害は無い。
    - 気をつける点: Windows 側で clone すると（`core.symlinks=false`）、symlink がただのテキストファイルになる。今は WSL と devcontainer（Linux）だけなので問題ない。また、Claude だけのつもりの skill も Codex から見える（AGENTS.md に揃える方針なら、むしろ望ましい）。
-   - この形なら、`gh` のラッパーは今の `--agent claude-code` のままでよい。リポジトリごとに 1 回、`.claude/skills` を `.agents/skills` に移して symlink を張るだけで済む。グローバルの CLAUDE.md の「Agent skills」の節に、この形を 1 行書き足す（dotfiles の編集なので、承認を得てから）。
+   - **symlink は `gh` のラッパーで自動で張る**（先生の提案）。dotfiles の `for_home_dir/.zsh_aliases` の `gh()` で、`gh skill install` を `--agent`・`--dir` の指定なしで呼んだときに、次のようにする。
+     - `.claude/skills` が無い: `.agents/skills` を作り、`.claude/skills -> ../.agents/skills` の symlink を張ってから入れる。
+     - `.claude/skills` がすでに symlink: そのまま入れる。
+     - `.claude/skills` が実体のディレクトリ（今の search-hub・reference-manager など）: 勝手に動かさない。警告を出し、移すコマンドを案内する。移すのは別の小さな関数（例: `skills-link`。`git mv .claude/skills .agents/skills && ln -s ../.agents/skills .claude/skills`）にして、利用者が明示的に呼ぶ。
+     - 入れる先は今までどおり `--agent claude-code --scope project`（symlink を通って `.agents/skills` に入る）。git リポジトリの外では、`--dir .claude/skills` の代わりに `--dir .agents/skills` と symlink にする。
+     - `gh skill update` は直さなくてよい。
+   - search-hub と reference-manager は、移行の手順 5・6 で 1 回だけ `skills-link` を実行して commit する（symlink は git にモード 120000 で入り、worktree にもそのまま入る）。
+   - グローバルの CLAUDE.md の「Agent skills」の節も、この形に合わせて書き直す。ラッパーと CLAUDE.md は、どちらも dotfiles の編集なので、承認を得てから行う。
    - （訂正）先に「symlink は gh の更新と食い違うので勧めない」と書いたのは、確かめていない推測だった。試した結果、問題は無かった。
    - 試すときの事故: `gh skill update --all --force` はユーザーの全体の範囲も対象にするため、`~/.agents/skills/playwright` も入れ直した。中身は agent-skills の main と同じ版で、frontmatter の並び順が変わっただけ。今後、確かめるときは skill 名を指定する。
 4. **危ない操作の防止は、提供元に依存しない層に移す。** main のブランチ保護（force push と削除の禁止。必要なら PR 必須）と、husky の pre-push で force push を止める。Claude の hook（block-force-push）は二重の守りとして残す。
