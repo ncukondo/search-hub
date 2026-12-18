@@ -233,6 +233,26 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
 - Codex は CLAUDE.md・`.claude/skills`・Claude Code の hooks を読まない見込み。そのままでは、役割も force push の禁止も効かない。→ 当面は、Codex の仕事を**読むだけの作業（レビューのコメント、見立て、代案）**に限る。指示の本文に、役割（`spec/roles/review.md` の要点）と「commit・push・PR の承認をしない」を必ず書く。結果は `gh pr review --comment` か報告に限る。
 - 実装まで Codex に任せたくなったら、リポジトリに `AGENTS.md`（CLAUDE.md を指す短いもの）を置くことと、force push を防ぐ別の手段（ブランチ保護など）を検討する。試行 2 で、Codex のスレッドが worktree で何を読むかを確かめる。
 
+### AGENTS.md に揃えるか（提案。先生の判断待ち）
+
+調べた事実（2026-12-18）:
+
+- Claude Code 2.1.351 は、プロジェクトに CLAUDE.md が無ければ AGENTS.md を読む（設定 `agents_md_mode` の既定 `claude-md-or-agents-md`）。CLAUDE.md の中に `@AGENTS.md` と書いて取り込むこともできる。
+- Codex をはじめ、T3 で選べるほかの提供元（Cursor・OpenCode・Antigravity など）は AGENTS.md を読む。
+- `gh skill install` は `--agent codex` に対応している。Codex などは `.agents/skills` を共有で使う。
+- Claude Code の hooks（force push の禁止など）は、Codex には効かない。
+- search-hub の main にはブランチ保護が無い（`gh api …/branches/main/protection` が 404）。git の hooks は husky（`.husky/`）で管理していて、pre-commit はあるが pre-push は無い。
+
+提案（両リポジトリで同じにする）:
+
+1. **共通の指示の正を AGENTS.md にする。** CLAUDE.md は `@AGENTS.md` の 1 行と、Claude だけに関わる注意（skills・hooks・settings）だけの薄いファイルにする。CLAUDE.md を消して AGENTS.md だけにもできるが、Claude 側の設定の既定に頼ることになるので、取り込む形を勧める。
+2. **役割は、どの提供元でも読める形にする。** `CLAUDE.local.md` は Claude だけにしか効かない。代わりに gitignore した `.agent-role` に役割名を書き、AGENTS.md に「`.agent-role` があれば `spec/roles/<役割>.md` に従う」と書く。Claude は compact の後も AGENTS.md を読み直すので、役割は消えない。
+3. **skills は Claude と Codex の両方に入れる**（`--agent claude-code` と `--agent codex`）。グローバルの CLAUDE.md と `gh` のラッパーが `--agent claude-code` に固定している点は、別に直す必要がある（ユーザー全体の設定なので、このリポジトリの外の作業）。
+4. **危ない操作の防止は、提供元に依存しない層に移す。** main のブランチ保護（force push と削除の禁止。必要なら PR 必須）と、husky の pre-push で force push を止める。Claude の hook（block-force-push）は二重の守りとして残す。
+5. これが揃えば、Codex にも実装を任せられる。それまでは「Codex は読むだけの作業」の制限を続ける。
+
+試行 2 で、Codex のスレッドが AGENTS.md と `.agents/skills` を読むことを確かめてから、手順 5（search-hub の差し替え）に含める。
+
 ### このメモの扱い（決定 6）
 
 - **移行が終わるまで**（手順 7 まで）は、このメモを移行の作業記録として更新し続ける。
@@ -285,3 +305,4 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
 
 1. （済）T3 のプロジェクト名は、先生の指示で `t3 project rename` を使って `search-hub` に直した。
 2. （済）プロジェクトの既定モデルは決めない。起動元を引き継ぎ、タスクに応じて変える（決定 10）。
+3. AGENTS.md に揃えるか（「AGENTS.md に揃えるか」の節の提案 1〜5）。とくに main のブランチ保護を入れるか。
