@@ -255,10 +255,14 @@ agent-skills には、herdr 版の共通 skill **`herdr-worktree`** がすでに
    - **symlink は `gh` のラッパーで自動で張る**（先生の提案）。dotfiles の `for_home_dir/.zsh_aliases` の `gh()` で、`gh skill install` を `--agent`・`--dir` の指定なしで呼んだときに、次のようにする。
      - `.claude/skills` が無い: `.agents/skills` を作り、`.claude/skills -> ../.agents/skills` の symlink を張ってから入れる。
      - `.claude/skills` がすでに symlink: そのまま入れる。
-     - `.claude/skills` が実体のディレクトリ（今の search-hub・reference-manager など）: 勝手に動かさない。警告を出し、移すコマンドを案内する。移すのは別の小さな関数（例: `skills-link`。`git mv .claude/skills .agents/skills && ln -s ../.agents/skills .claude/skills`）にして、利用者が明示的に呼ぶ。
+     - `.claude/skills` が中身のある普通のディレクトリ（今の search-hub・reference-manager など）: **ユーザーに尋ね、承認されたら移す**（先生の提案）。
+       - 端末から実行したとき（標準入力が TTY）: 何をするか（`.claude/skills` を `.agents/skills` に移して symlink を張ること、commit はしないこと）を示し、`y/N` で尋ねる。既定は No。
+       - agent が Bash から実行したとき（TTY が無い）: その場では尋ねられないので、移さずに今のディレクトリへ入れる。そのうえで「ユーザーに移してよいか尋ね、承認されたら `--link-skills` を付けて実行し直す」という案内を標準エラーに出す。`--link-skills` はラッパーだけが読む引数で、gh には渡さない。
+       - 断られたら、そのリポジトリでは `git config --local skills.link false` を記録し、次から尋ねない。
+       - 移すときの安全策: `.claude/skills` に commit していない変更があれば移さない。`.agents/skills` がすでにあり、同じ名前の skill があれば移さない。git で追跡されていれば `git mv`、そうでなければ `mv`。移したあとは `git status` を見せ、commit は利用者に任せる。
      - 入れる先は今までどおり `--agent claude-code --scope project`（symlink を通って `.agents/skills` に入る）。git リポジトリの外では、`--dir .claude/skills` の代わりに `--dir .agents/skills` と symlink にする。
      - `gh skill update` は直さなくてよい。
-   - search-hub と reference-manager は、移行の手順 5・6 で 1 回だけ `skills-link` を実行して commit する（symlink は git にモード 120000 で入り、worktree にもそのまま入る）。
+   - search-hub と reference-manager は、移行の手順 5・6 で 1 回だけ移す（ラッパーの問いに答えるか `--link-skills`）。そのあと commit する（symlink は git にモード 120000 で入り、worktree にもそのまま入る）。
    - グローバルの CLAUDE.md の「Agent skills」の節も、この形に合わせて書き直す。ラッパーと CLAUDE.md は、どちらも dotfiles の編集なので、承認を得てから行う。
    - （訂正）先に「symlink は gh の更新と食い違うので勧めない」と書いたのは、確かめていない推測だった。試した結果、問題は無かった。
    - 試すときの事故: `gh skill update --all --force` はユーザーの全体の範囲も対象にするため、`~/.agents/skills/playwright` も入れ直した。中身は agent-skills の main と同じ版で、frontmatter の並び順が変わっただけ。今後、確かめるときは skill 名を指定する。
