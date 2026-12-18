@@ -212,6 +212,14 @@ agent-skills の PR #23（https://github.com/ncukondo/agent-skills/pull/23、ブ
 - 作業指示から足したもの: spawn の `--ending pr|report|none`・`--setup`・`--dry-run`・`--role-file`、worktree-flow の `spawn-worker.sh`（max_workers を超えると終了コード 4）・`spawn-reviewer.sh`。タスクファイルの曖昧一致は、候補が 1 つのときだけ移す。
 - 確かめていないこと: (1) 同じ名前のローカルブランチがあるときの `t3 thread start --worktree --branch` の動き（spawn が先に断るので実害は無い）。(2) setup が長いときの SessionStart hook の timeout の上限（600 秒を勧めている）。(3) t3ctl への要望 R2・R3・R4・R6・R9 は未対応。R3（archive）と R6（--fresh）は、t3ctl に入れば自動で使う。
 
+### /implement を 1 周試した結果（2026-12-18、タスク 139 / PR #159）
+
+- worker の起動・準備（npm ci）・PR 作成・reviewer の起動・merge-pr.sh の後片付け（すでにマージ済みの PR は後片付けだけ行う）は、どれも動いた。
+- 問題: 先生が worker のスレッドで PR を見て、レビューと CI の前にマージした。T3 の画面では同じプロジェクトのスレッドがばらばらに並び、待つべき PR か見分けにくいため。対策案（先生の判断待ち）: ① worker の最後の報告に「レビュー前。マージは指揮役で判断」と書く、② GitHub で CI 成功をマージの条件にする、③ PR を報告し終えた worker のスレッドを指揮役が settle する。→ 先生が ③ を選んだ（ユーザーが答えるのは指揮役のスレッドだけ）。agent-skills の PR #25。
+- reviewer は PR ができたらすぐ起動する（CI を待たない）。
+- `check` の `npm run test:all` は、ビルドが無いと e2e で失敗する。`npm run build &&` を先頭に足す案（判断待ち）。
+- ERIC の live API テスト 1 件は main でも失敗する（ERIC 側の仕様変更）。移行とは別の件。
+
 ### 指揮役を置くか（決定 2 の比較）
 
 | | A. 指揮役を置く（今の `/implement` を T3 に移す） | B. 置かない（各スレッドが自分で進め、先生が画面で見る） | C. 小さな指揮役を置く（推奨） |
